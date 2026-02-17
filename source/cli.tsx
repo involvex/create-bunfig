@@ -10,15 +10,20 @@ const cli = meow(
 	  $ create-bunfig
 
 	Options
-		--name  Your name
+		--yes, -y  Skip all interactions and create a default bunfig.toml
+		--name     Your name (optional, legacy)
 
 	Examples
-	  $ create-bunfig --name=Jane
-	  Hello, Jane
+	  $ create-bunfig
+	  $ create-bunfig --yes
 `,
 	{
 		importMeta: import.meta,
 		flags: {
+			yes: {
+				type: 'boolean',
+				shortFlag: 'y',
+			},
 			name: {
 				type: 'string',
 			},
@@ -26,4 +31,4 @@ const cli = meow(
 	},
 );
 
-render(<App name={cli.flags.name} />);
+render(<App name={cli.flags.name} yes={cli.flags.yes} />);

@@ -11,13 +11,14 @@
 	},
 	"scripts": {
 		"build": "tsc",
-		"dev": "tsc --watch",
+		"dev": "bun run source/cli.tsx",
 		"test": "prettier --check . && xo && ava",
 		"format": "prettier --write .",
 		"format:check": "prettier --check .",
 		"lint": "eslint . --ext .js,.jsx,.ts,.tsx --ignore-pattern dist",
 		"lint:fix": "eslint . --ext .js,.jsx,.ts,.tsx --fix --ignore-pattern dist",
-		"prebuild": "bun run format && bun run lint:fix && bun run typecheck"
+		"prebuild": "bun run format && bun run lint:fix && bun run typecheck",
+		"typecheck": "tsc --noEmit"
 	},
 	"files": [
 		"dist"
@@ -26,6 +27,10 @@
 		"@types/eslint": "^9.6.1",
 		"eslint": "^10.0.0",
 		"ink": "^4.1.0",
+		"ink-select-input": "^6.2.0",
+		"ink-spinner": "^5.0.0",
+		"ink-text-input": "^6.0.0",
+		"jiti": "^2.6.1",
 		"meow": "^11.0.0",
 		"react": "^18.2.0",
 		"typescript-eslint": "^8.56.0"
