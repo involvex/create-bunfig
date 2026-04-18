@@ -8,6 +8,9 @@ test('greet unknown user', t => {
 		<App
 			name={undefined}
 			yes={false}
+			env={undefined}
+			testTemplate={undefined}
+			testParallel={undefined}
 		/>,
 	)
 
@@ -19,6 +22,9 @@ test('greet user with a name', t => {
 		<App
 			name="Jane"
 			yes={false}
+			env={undefined}
+			testTemplate={undefined}
+			testParallel={undefined}
 		/>,
 	)
 

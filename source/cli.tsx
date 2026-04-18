@@ -10,11 +10,16 @@ const cli = meow(
 	  $ create-bunfig
 
 	Options
-		--yes, -y  Skip all interactions and create a default bunfig.toml
+		--yes, -y            Skip all interactions and create a default bunfig.toml
+		--env                Set NODE_ENV (development, staging, production)
+		--test-template      Create a test template file
+		--test-parallel      Enable parallel test execution
 
 	Examples
 	  $ create-bunfig
 	  $ create-bunfig --yes
+	  $ create-bunfig --env=production --test-template
+	  $ create-bunfig -y --env=staging --test-parallel
 `,
 	{
 		importMeta: import.meta,
@@ -26,6 +31,15 @@ const cli = meow(
 			name: {
 				type: 'string',
 			},
+			env: {
+				type: 'string',
+			},
+			testTemplate: {
+				type: 'boolean',
+			},
+			testParallel: {
+				type: 'boolean',
+			},
 		},
 	},
 )
@@ -34,5 +48,8 @@ render(
 	<App
 		name={cli.flags.name}
 		yes={cli.flags.yes}
+		env={cli.flags.env}
+		testTemplate={cli.flags.testTemplate}
+		testParallel={cli.flags.testParallel}
 	/>,
 )

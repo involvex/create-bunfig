@@ -22,7 +22,7 @@ global = false
 coverage = false
 
 # Run tests in parallel
-# parallel = true
+parallel = false
 
 # Watch mode
 watch = false
@@ -69,10 +69,11 @@ sourcemap = false
 #   ".txt" = "text"
 # }
 
-# Environment variables
-# env = {
-#   NODE_ENV = "production"
-# }
+env = {
+  # Environment variables
 
+}
+
+"NODE_ENV" = "development"
 [runtime]
 jsxFactory = "React.createElement"

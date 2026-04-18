@@ -6,6 +6,7 @@ import js from '@eslint/js'
 
 export default defineConfig([
 	{
+		ignores: ['dist/', 'node_modules/', 'test/'],
 		files: ['**/*.{js,mjs,cjs}'],
 		plugins: {js},
 		extends: ['js/recommended'],
@@ -14,6 +15,7 @@ export default defineConfig([
 	...tseslint.configs.recommended,
 	{
 		files: ['**/*.{ts,mts,cts,jsx,tsx}'],
+		ignores: ['test/**/*.ts'],
 		languageOptions: {
 			globals: {...globals.node},
 			ecmaVersion: 'latest',
@@ -21,6 +23,7 @@ export default defineConfig([
 			parserOptions: {
 				projectService: true,
 				tsconfigRootDir: import.meta.dirname,
+				allowDefaultProject: ['test/**/*.ts'],
 			},
 		},
 	},
