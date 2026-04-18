@@ -1,30 +1,44 @@
 {
 	"name": "create-bunfig",
-	"description": "creates a interactive a bunfig.toml config",
-	"author": "Involvex",
 	"version": "0.0.0",
+	"description": "creates a interactive a bunfig.toml config",
 	"license": "MIT",
+	"author": "Involvex",
+	"type": "module",
 	"bin": {
 		"create-bunfig": "dist/source/cli.js"
-	},
-	"type": "module",
-	"engines": {
-		"node": ">=16"
-	},
-	"scripts": {
-		"build": "tsc",
-		"dev": "bun run source/cli.tsx",
-		"test": "prettier --check . && xo && ava",
-		"format": "prettier --write .",
-		"format:check": "prettier --check .",
-		"lint": "eslint . --ext .js,.jsx,.ts,.tsx --ignore-pattern dist",
-		"lint:fix": "eslint . --ext .js,.jsx,.ts,.tsx --fix --ignore-pattern dist",
-		"prebuild": "bun run format && bun run lint:fix && bun run typecheck",
-		"typecheck": "tsc --noEmit"
 	},
 	"files": [
 		"dist"
 	],
+	"scripts": {
+		"prebuild": "bun run format && bun run lint:fix && bun run typecheck",
+		"build": "tsc",
+		"dev": "bun run source/cli.tsx",
+		"format": "prettier --write .",
+		"format:check": "prettier --check .",
+		"lint": "eslint . --ext .js,.jsx,.ts,.tsx --ignore-pattern dist",
+		"lint:fix": "eslint . --ext .js,.jsx,.ts,.tsx --fix --ignore-pattern dist",
+		"test": "prettier --check . && xo && ava",
+		"typecheck": "tsc --noEmit"
+	},
+	"xo": {
+		"extends": "xo-react",
+		"prettier": true,
+		"rules": {
+			"react/prop-types": "off"
+		}
+	},
+	"prettier": "@involvex/prettier-config",
+	"ava": {
+		"extensions": {
+			"ts": "module",
+			"tsx": "module"
+		},
+		"nodeArguments": [
+			"--loader=ts-node/esm"
+		]
+	},
 	"dependencies": {
 		"@types/eslint": "^9.6.1",
 		"eslint": "^10.2.1",
@@ -39,9 +53,9 @@
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
+		"@involvex/prettier-config": "latest",
 		"@sindresorhus/tsconfig": "^8.1.0",
 		"@types/react": "^19.2.14",
-		"@vdemedes/prettier-config": "^2.0.1",
 		"ava": "^5.2.0",
 		"chalk": "^5.2.0",
 		"eslint-config-xo-react": "^0.27.0",
@@ -57,21 +71,7 @@
 		"typescript": "^6.0.3",
 		"xo": "^0.53.1"
 	},
-	"ava": {
-		"extensions": {
-			"ts": "module",
-			"tsx": "module"
-		},
-		"nodeArguments": [
-			"--loader=ts-node/esm"
-		]
-	},
-	"xo": {
-		"extends": "xo-react",
-		"prettier": true,
-		"rules": {
-			"react/prop-types": "off"
-		}
-	},
-	"prettier": "@vdemedes/prettier-config"
+	"engines": {
+		"node": ">=16"
+	}
 }

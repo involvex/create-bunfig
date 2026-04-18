@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /* import React from 'react'; */
-import {render} from 'ink';
-import meow from 'meow';
-import App from './app.js';
+import App from './app.js'
+import {render} from 'ink'
+import meow from 'meow'
 
 const cli = meow(
 	`
@@ -11,7 +11,6 @@ const cli = meow(
 
 	Options
 		--yes, -y  Skip all interactions and create a default bunfig.toml
-		--name     Your name (optional, legacy)
 
 	Examples
 	  $ create-bunfig
@@ -29,6 +28,11 @@ const cli = meow(
 			},
 		},
 	},
-);
+)
 
-render(<App name={cli.flags.name} yes={cli.flags.yes} />);
+render(
+	<App
+		name={cli.flags.name}
+		yes={cli.flags.yes}
+	/>,
+)
