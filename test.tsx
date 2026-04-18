@@ -1,4 +1,4 @@
-import React from 'react';
+/* import React from 'react'; */
 import test from 'ava';
 import {render} from 'ink-testing-library';
 import App from './source/app.js';
