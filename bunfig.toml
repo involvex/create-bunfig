@@ -70,10 +70,11 @@ sourcemap = false
 # }
 
 env = {
-  # Environment variables
+  
 
 }
 
+# Environment variables
 "NODE_ENV" = "development"
 [runtime]
 jsxFactory = "React.createElement"
