@@ -1,10 +1,10 @@
-import {useState, useEffect, useCallback} from 'react'
+import {Box, Text, useApp} from 'ink'
 import SelectInput from 'ink-select-input'
-import TextInput from 'ink-text-input'
-import {Text, Box, useApp} from 'ink'
 import Spinner from 'ink-spinner'
-import path from 'node:path'
+import TextInput from 'ink-text-input'
 import fs from 'node:fs'
+import path from 'node:path'
+import {useCallback, useEffect, useState} from 'react'
 
 type Props = {
 	name: string | undefined
