@@ -1,12 +1,12 @@
 {
 	"name": "create-bunfig",
-	"version": "0.0.0",
+	"version": "0.1.0",
 	"description": "creates a interactive a bunfig.toml config",
 	"license": "MIT",
 	"author": "Involvex",
 	"type": "module",
 	"bin": {
-		"create-bunfig": "dist/source/cli.js"
+		"create-bunfig": "dist/cli.js"
 	},
 	"files": [
 		"dist"
