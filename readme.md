@@ -38,12 +38,44 @@ Create a test template file at `./test/example.test.ts`.
 $ npx create-bunfig --test-template
 ```
 
-### `--test-parallel`
+### `--coverage`
 
-Enable parallel test execution in the generated config.
+Enable test coverage reporting in the generated config.
 
 ```bash
-$ npx create-bunfig --test-parallel
+$ npx create-bunfig --coverage
+```
+
+### `--smol`
+
+Enable smol mode (reduced memory usage at the cost of performance).
+
+```bash
+$ npx create-bunfig --smol
+```
+
+### `--port`
+
+Set the default port for `Bun.serve` (`[serve] port`).
+
+```bash
+$ npx create-bunfig --port=8080
+```
+
+### `--linker`
+
+Set the install linker strategy (`hoisted` or `isolated`).
+
+```bash
+$ npx create-bunfig --linker=isolated
+```
+
+### `--registry`
+
+Set the default npm registry URL.
+
+```bash
+$ npx create-bunfig --registry=https://registry.myorg.com
 ```
 
 ### `--help`
@@ -58,21 +90,25 @@ $ npx create-bunfig --help
 
 The CLI guides you through configuring:
 
-1. **Runtime** - Port, host, output directory
-2. **Environment** - NODE_ENV selection and custom env variables
-3. **Test** - Coverage, parallel execution, watch mode
-4. **Test Template** - Optionally scaffold a test file
-5. **Install** - Global installation preference
+1. **Runtime** - JSX preset, smol mode, telemetry, log level
+2. **Serve** - Default `Bun.serve` port
+3. **Test** - Coverage, threshold, reporter, randomize, only-failures
+4. **Install** - Exact versions, linker strategy, registry
+5. **Run** - Shell (Bun/system), silent mode
+6. **Environment** - NODE_ENV and custom variables written to `.env`
+7. **Test Template** - Optionally scaffold a test file
 
 ## Generated Configuration
 
-The generated `bunfig.toml` includes:
+Every emitted key is valid according to [Bun's bunfig docs](https://bun.sh/docs/runtime/bunfig). Options left at their default are omitted, and advanced options are included as commented examples:
 
-- `[install]` - Installation settings
-- `[test]` - Test runner configuration (coverage, parallel, watch)
-- `[dev]` - Development server settings (port, host)
-- `[build]` - Build output settings
-- `[run]` - Runtime and environment variables
+- Top-level runtime options - `smol`, `telemetry`, `logLevel`, `env`, JSX handling, `[console] depth`
+- `[serve]` - default port
+- `[test]` - coverage, `coverageThreshold`, `coverageReporter`, `randomize`/`seed`, `onlyFailures`, `preload`, `pathIgnorePatterns`
+- `[install]` - `exact`, `registry`, `linker`, `minimumReleaseAge`
+- `[run]` - `shell`, `bun`, `silent`, `elide-lines`, `noOrphans`
+
+Environment variables are written to a `.env` file (which Bun loads automatically), not to `bunfig.toml`.
 
 ## License
 

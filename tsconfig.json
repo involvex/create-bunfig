@@ -1,7 +1,7 @@
 {
 	"extends": "@sindresorhus/tsconfig",
 	"compilerOptions": {
-		"outDir": "dist"
+		"types": ["node"]
 	},
 	"include": ["source", "eslint.config.ts", "test.tsx"]
 }

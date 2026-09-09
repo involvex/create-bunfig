@@ -5,64 +5,130 @@ import TextInput from 'ink-text-input'
 import fs from 'node:fs'
 import path from 'node:path'
 import {useCallback, useEffect, useState} from 'react'
+import {
+	defaultBunfigConfig,
+	generateBunfigToml,
+	type BunfigConfig,
+	type Linker,
+	type LogLevel,
+	type Shell,
+} from './generator.js'
 
 type Props = {
 	name: string | undefined
 	yes: boolean | undefined
 	env: string | undefined
 	testTemplate: boolean | undefined
-	testParallel: boolean | undefined
+	coverage: boolean | undefined
+	smol: boolean | undefined
+	port: string | undefined
+	linker: string | undefined
+	registry: string | undefined
 }
+
+type JsxPreset = 'none' | 'react' | 'preact'
+type ReporterChoice = 'text' | 'lcov'
 
 type Step =
 	| 'intro'
-	| 'runtime'
-	| 'host'
-	| 'outdir'
-	| 'env'
+	| 'jsx'
+	| 'smol'
+	| 'telemetry'
+	| 'logLevel'
+	| 'port'
+	| 'coverage'
+	| 'coverageReporter'
+	| 'coverageThreshold'
+	| 'randomize'
+	| 'onlyFailures'
+	| 'exact'
+	| 'linker'
+	| 'registry'
+	| 'shell'
+	| 'silent'
+	| 'nodeEnv'
 	| 'customEnv1'
 	| 'customEnv2'
 	| 'customEnv3'
-	| 'test'
-	| 'testParallel'
 	| 'testTemplate'
-	| 'watch'
-	| 'install'
+	| 'testTemplatePath'
 	| 'writing'
 	| 'done'
 
-type Config = {
+type WizardConfig = {
+	jsxPreset: JsxPreset
+	smol: boolean
+	telemetry: boolean
+	logLevel: LogLevel | ''
 	port: string
-	jsxFactory: string
-	runCoverage: boolean
-	globalInstall: boolean
-	host: string
-	watch: boolean
-	outdir: string
-	minify: boolean
-	sourcemap: boolean
+	coverage: boolean
+	coverageReporter: ReporterChoice
+	coverageThreshold: string
+	randomize: boolean
+	onlyFailures: boolean
+	exact: boolean
+	linker: Linker
+	registry: string
+	shell: Shell
+	silent: boolean
 	nodeEnv: string
 	envVars: Array<{key: string; value: string}>
-	testParallel: boolean
 	testTemplate: boolean
 	testTemplatePath: string
 }
 
-const defaultConfig: Config = {
+const defaultWizardConfig: WizardConfig = {
+	jsxPreset: 'react',
+	smol: false,
+	telemetry: true,
+	logLevel: '',
 	port: '3000',
-	jsxFactory: 'React.createElement',
-	runCoverage: false,
-	globalInstall: false,
-	host: 'localhost',
-	watch: false,
-	outdir: './dist',
-	minify: false,
-	sourcemap: false,
+	coverage: false,
+	coverageReporter: 'text',
+	coverageThreshold: '',
+	randomize: false,
+	onlyFailures: false,
+	exact: false,
+	linker: 'hoisted',
+	registry: 'https://registry.npmjs.org',
+	shell: process.platform === 'win32' ? 'bun' : 'system',
+	silent: false,
 	nodeEnv: 'development',
 	envVars: [],
-	testParallel: false,
 	testTemplate: false,
 	testTemplatePath: './test/example.test.ts',
+}
+
+function toBunfigConfig(config: WizardConfig): BunfigConfig {
+	const port = Number(config.port)
+	const threshold = Number(config.coverageThreshold)
+
+	return {
+		...defaultBunfigConfig,
+		smol: config.smol,
+		telemetry: config.telemetry,
+		logLevel: config.logLevel === '' ? undefined : config.logLevel,
+		jsxImportSource: config.jsxPreset === 'none' ? undefined : config.jsxPreset,
+		jsxFactory: config.jsxPreset === 'preact' ? 'h' : undefined,
+		jsxFragment: config.jsxPreset === 'preact' ? 'Fragment' : undefined,
+		port: config.port === '' || Number.isNaN(port) ? undefined : port,
+		coverage: config.coverage,
+		coverageThreshold:
+			config.coverage &&
+			config.coverageThreshold !== '' &&
+			!Number.isNaN(threshold)
+				? threshold
+				: undefined,
+		coverageReporter:
+			config.coverage && config.coverageReporter === 'lcov'
+				? ['text', 'lcov']
+				: [],
+		exact: config.exact,
+		linker: config.linker,
+		registry: config.registry,
+		shell: config.shell,
+		silent: config.silent,
+	}
 }
 
 function generateTestTemplate(): string {
@@ -81,121 +147,114 @@ describe('Example Tests', () => {
 `
 }
 
+function writeEnvFile(config: WizardConfig): void {
+	const envVars = [{key: 'NODE_ENV', value: config.nodeEnv}, ...config.envVars]
+	const envPath = path.join(process.cwd(), '.env')
+	const existing = fs.existsSync(envPath)
+		? fs.readFileSync(envPath, 'utf8').split(/\r?\n/)
+		: []
+	const existingKeys = new Set(
+		existing
+			.map(line => line.split('=')[0]?.trim() ?? '')
+			.filter(key => key.length > 0 && !key.startsWith('#')),
+	)
+	const toAppend = envVars
+		.filter(variable => !existingKeys.has(variable.key))
+		.map(variable => `${variable.key}=${variable.value}`)
+
+	if (toAppend.length === 0) {
+		return
+	}
+
+	// Bun loads .env files automatically, so env vars belong there, not in bunfig.toml.
+	const content = existing.join('\n').trimEnd()
+	fs.writeFileSync(
+		envPath,
+		`${content ? `${content}\n\n` : ''}${toAppend.join('\n')}\n`,
+	)
+}
+
+function BooleanStep({
+	question,
+	onSelect,
+}: {
+	question: string
+	onSelect: (value: boolean) => void
+}) {
+	return (
+		<Box flexDirection="column">
+			<Text>{question}</Text>
+			<SelectInput
+				items={[
+					{label: 'No', value: false},
+					{label: 'Yes', value: true},
+				]}
+				onSelect={(item: {value: boolean}) => {
+					onSelect(item.value)
+				}}
+			/>
+		</Box>
+	)
+}
+
+function TextStep({
+	question,
+	value,
+	onChange,
+	onSubmit,
+}: {
+	question: string
+	value: string
+	onChange: (value: string) => void
+	onSubmit: (value: string) => void
+}) {
+	return (
+		<Box flexDirection="column">
+			<Text>{question}</Text>
+			<TextInput
+				value={value}
+				onChange={onChange}
+				onSubmit={onSubmit}
+			/>
+		</Box>
+	)
+}
+
 export default function App({
 	yes,
 	env,
 	testTemplate: templateFlag,
-	testParallel: parallelFlag,
+	coverage: coverageFlag,
+	smol: smolFlag,
+	port: portFlag,
+	linker: linkerFlag,
+	registry: registryFlag,
 }: Props) {
 	const {exit} = useApp()
 	const [step, setStep] = useState<Step>(yes ? 'writing' : 'intro')
-	const [config, setConfig] = useState<Config>(defaultConfig)
+	const [config, setConfig] = useState<WizardConfig>(defaultWizardConfig)
 	const [customEnvIndex, setCustomEnvIndex] = useState(0)
+	const [customEnvInput, setCustomEnvInput] = useState('')
 
-	const createTestTemplate = useCallback((cfg: Config) => {
-		const templateDir = path.dirname(cfg.testTemplatePath)
+	const createTestTemplate = useCallback((wizard: WizardConfig) => {
+		const templateDir = path.dirname(wizard.testTemplatePath)
 		if (!fs.existsSync(templateDir)) {
 			fs.mkdirSync(templateDir, {recursive: true})
 		}
 
-		fs.writeFileSync(cfg.testTemplatePath, generateTestTemplate())
+		fs.writeFileSync(wizard.testTemplatePath, generateTestTemplate())
 	}, [])
 
 	const writeConfig = useCallback(
-		(finalConfig: Config) => {
+		(finalConfig: WizardConfig) => {
 			setStep('writing')
 
-			const envVars = [
-				{key: 'NODE_ENV', value: finalConfig.nodeEnv},
-				...finalConfig.envVars,
-			]
-
-			const envSection =
-				envVars.length > 0
-					? `\n# Environment variables
-env = {${envVars.map(e => `\n  "${e.key}" = "${e.value}"`).join('\n')}\n}`
-					: ''
-
-			const tomlContent = `# bunfig.toml generated by create-bunfig
-# https://bun.sh/docs/runtime/bunfig
-
-[install]
-# Save exact versions instead of semver ranges
-# exact = true
-
-# Set default registry
-# registry = "https://registry.npmjs.org/"
-
-# Set node_modules folder
-# node_modules = "node_modules"
-
-# Cache directory
-# cache = ".bun-cache"
-
-global = ${finalConfig.globalInstall}
-
-[test]
-# Test runner configuration
-# Coverage reporting
-coverage = ${finalConfig.runCoverage}
-
-# Run tests in parallel
-parallel = ${finalConfig.testParallel}
-
-# Watch mode
-watch = ${finalConfig.watch}
-
-[dev]
-# Development server configuration
-# Port for dev server
-port = ${finalConfig.port}
-
-# Host for dev server
-host = "${finalConfig.host}"
-
-# Auto-reload on file changes
-# hot = true
-
-[build]
-# Build output directory
-outdir = "${finalConfig.outdir}"
-
-# Minification
-minify = ${finalConfig.minify}
-
-# Source maps
-sourcemap = ${finalConfig.sourcemap}
-
-# Target environment
-# target = "node"
-
-[package]
-# Package.json field order
-# fields = ["name", "version", "description"]
-
-[run]
-# Node.js compatibility mode
-# compat = "node"
-
-# Loader configuration for file types
-# loader = {
-#   ".css" = "css",
-#   ".js" = "jsx",
-#   ".ts" = "tsx",
-#   ".tsx" = "tsx",
-#   ".json" = "json",
-#   ".txt" = "text"
-# }${envSection ? `\n\n${envSection}` : ''}
-
-[runtime]
-jsxFactory = "${finalConfig.jsxFactory}"
-`
+			const tomlContent = generateBunfigToml(toBunfigConfig(finalConfig))
 
 			setTimeout(() => {
-				fs.writeFileSync(
-					path.join(process.cwd(), 'bunfig.toml'),
-					tomlContent.trim(),
-				)
+				fs.writeFileSync(path.join(process.cwd(), 'bunfig.toml'), tomlContent)
+
+				writeEnvFile(finalConfig)
 
 				if (finalConfig.testTemplate) {
 					createTestTemplate(finalConfig)
@@ -213,19 +272,39 @@ jsxFactory = "${finalConfig.jsxFactory}"
 
 	useEffect(() => {
 		if (yes) {
-			const newConfig: Config = {
-				...defaultConfig,
+			const linker =
+				linkerFlag === 'isolated' || linkerFlag === 'hoisted'
+					? linkerFlag
+					: undefined
+
+			const newConfig: WizardConfig = {
+				...defaultWizardConfig,
 				nodeEnv:
 					env === 'production' || env === 'staging'
 						? env
-						: defaultConfig.nodeEnv,
-				testTemplate: templateFlag ?? defaultConfig.testTemplate,
-				testParallel: parallelFlag ?? defaultConfig.testParallel,
+						: defaultWizardConfig.nodeEnv,
+				testTemplate: templateFlag ?? defaultWizardConfig.testTemplate,
+				coverage: coverageFlag ?? defaultWizardConfig.coverage,
+				smol: smolFlag ?? defaultWizardConfig.smol,
+				port: portFlag ?? defaultWizardConfig.port,
+				linker: linker ?? defaultWizardConfig.linker,
+				registry: registryFlag ?? defaultWizardConfig.registry,
 			}
+
 			setConfig(newConfig)
 			writeConfig(newConfig)
 		}
-	}, [yes, env, templateFlag, parallelFlag, writeConfig])
+	}, [
+		yes,
+		env,
+		templateFlag,
+		coverageFlag,
+		smolFlag,
+		portFlag,
+		linkerFlag,
+		registryFlag,
+		writeConfig,
+	])
 
 	const handleCustomEnvSubmit = (value: string) => {
 		if (value.trim()) {
@@ -245,7 +324,7 @@ jsxFactory = "${finalConfig.jsxFactory}"
 
 		if (nextIndex >= 3) {
 			setCustomEnvIndex(0)
-			setStep('test')
+			setStep('testTemplate')
 		} else {
 			setStep(`customEnv${nextIndex + 1}` as Step)
 		}
@@ -260,55 +339,254 @@ jsxFactory = "${finalConfig.jsxFactory}"
 				</Text>
 				<SelectInput
 					items={[{label: 'Start', value: 'start'}]}
-					onSelect={() => setStep('runtime')}
+					onSelect={() => {
+						setStep('jsx')
+					}}
 				/>
 			</Box>
 		)
 	}
 
-	if (step === 'runtime') {
+	if (step === 'jsx') {
 		return (
 			<Box flexDirection="column">
-				<Text>Enter the default port (default: 3000):</Text>
-				<TextInput
-					value={config.port}
-					onChange={(value: string) => setConfig({...config, port: value})}
-					onSubmit={() => setStep('host')}
+				<Text>Select your JSX runtime:</Text>
+				<SelectInput
+					items={[
+						{label: 'React (default)', value: 'react'},
+						{label: 'Preact', value: 'preact'},
+						{label: 'None (no JSX)', value: 'none'},
+					]}
+					onSelect={(item: {value: JsxPreset}) => {
+						setConfig({...config, jsxPreset: item.value})
+						setStep('smol')
+					}}
 				/>
 			</Box>
 		)
 	}
 
-	if (step === 'host') {
+	if (step === 'smol') {
+		return (
+			<BooleanStep
+				question="Enable smol mode? (reduces memory usage at the cost of performance)"
+				onSelect={value => {
+					setConfig({...config, smol: value})
+					setStep('telemetry')
+				}}
+			/>
+		)
+	}
+
+	if (step === 'telemetry') {
+		return (
+			<BooleanStep
+				question="Keep telemetry (anonymous crash reports) enabled?"
+				onSelect={value => {
+					setConfig({...config, telemetry: value})
+					setStep('logLevel')
+				}}
+			/>
+		)
+	}
+
+	if (step === 'logLevel') {
 		return (
 			<Box flexDirection="column">
-				<Text>Enter the default host (default: localhost):</Text>
-				<TextInput
-					value={config.host}
-					onChange={(value: string) => setConfig({...config, host: value})}
-					onSubmit={() => setStep('outdir')}
+				<Text>Select the runtime log level:</Text>
+				<SelectInput
+					items={[
+						{label: 'Default (no override)', value: ''},
+						{label: 'debug', value: 'debug'},
+						{label: 'warn', value: 'warn'},
+						{label: 'error', value: 'error'},
+					]}
+					onSelect={(item: {value: LogLevel | ''}) => {
+						setConfig({...config, logLevel: item.value})
+						setStep('port')
+					}}
 				/>
 			</Box>
 		)
 	}
 
-	if (step === 'outdir') {
+	if (step === 'port') {
+		return (
+			<TextStep
+				question="Enter the default Bun.serve port (default: 3000):"
+				value={config.port}
+				onChange={(value: string) => {
+					setConfig({...config, port: value})
+				}}
+				onSubmit={() => {
+					setStep('coverage')
+				}}
+			/>
+		)
+	}
+
+	if (step === 'coverage') {
+		return (
+			<BooleanStep
+				question="Enable test coverage reporting by default?"
+				onSelect={value => {
+					setConfig({...config, coverage: value})
+
+					if (value) {
+						setStep('coverageReporter')
+					} else {
+						setStep('randomize')
+					}
+				}}
+			/>
+		)
+	}
+
+	if (step === 'coverageReporter') {
 		return (
 			<Box flexDirection="column">
-				<Text>Enter the build output directory (default: ./dist):</Text>
-				<TextInput
-					value={config.outdir}
-					onChange={(value: string) => setConfig({...config, outdir: value})}
-					onSubmit={() => setStep('env')}
+				<Text>Select the coverage reporter:</Text>
+				<SelectInput
+					items={[
+						{label: 'text (console only)', value: 'text'},
+						{label: 'text + lcov (CI-friendly lcov.info)', value: 'lcov'},
+					]}
+					onSelect={(item: {value: ReporterChoice}) => {
+						setConfig({...config, coverageReporter: item.value})
+						setStep('coverageThreshold')
+					}}
 				/>
 			</Box>
 		)
 	}
 
-	if (step === 'env') {
+	if (step === 'coverageThreshold') {
+		return (
+			<TextStep
+				question="Enter a coverage threshold between 0 and 1 (empty for none, e.g. 0.9):"
+				value={config.coverageThreshold}
+				onChange={(value: string) => {
+					setConfig({...config, coverageThreshold: value})
+				}}
+				onSubmit={() => {
+					setStep('randomize')
+				}}
+			/>
+		)
+	}
+
+	if (step === 'randomize') {
+		return (
+			<BooleanStep
+				question="Run tests in random order by default? (catches test interdependencies)"
+				onSelect={value => {
+					setConfig({...config, randomize: value})
+					setStep('onlyFailures')
+				}}
+			/>
+		)
+	}
+
+	if (step === 'onlyFailures') {
+		return (
+			<BooleanStep
+				question="Show only failed tests by default? (reduces noise in large suites)"
+				onSelect={value => {
+					setConfig({...config, onlyFailures: value})
+					setStep('exact')
+				}}
+			/>
+		)
+	}
+
+	if (step === 'exact') {
+		return (
+			<BooleanStep
+				question="Save exact dependency versions instead of caret ranges?"
+				onSelect={value => {
+					setConfig({...config, exact: value})
+					setStep('linker')
+				}}
+			/>
+		)
+	}
+
+	if (step === 'linker') {
 		return (
 			<Box flexDirection="column">
-				<Text>Select NODE_ENV (default: development):</Text>
+				<Text>Select the install linker strategy:</Text>
+				<SelectInput
+					items={[
+						{
+							label: 'hoisted (shared node_modules, classic layout)',
+							value: 'hoisted',
+						},
+						{label: 'isolated (strict, pnpm-like layout)', value: 'isolated'},
+					]}
+					onSelect={(item: {value: Linker}) => {
+						setConfig({...config, linker: item.value})
+						setStep('registry')
+					}}
+				/>
+			</Box>
+		)
+	}
+
+	if (step === 'registry') {
+		return (
+			<TextStep
+				question="Enter the default npm registry (default: https://registry.npmjs.org):"
+				value={config.registry}
+				onChange={(value: string) => {
+					setConfig({...config, registry: value})
+				}}
+				onSubmit={() => {
+					setStep('shell')
+				}}
+			/>
+		)
+	}
+
+	if (step === 'shell') {
+		return (
+			<Box flexDirection="column">
+				<Text>Which shell should bun run use for package.json scripts?</Text>
+				<SelectInput
+					items={[
+						{
+							label: "Bun's shell (fast, cross-platform, default on Windows)",
+							value: 'bun',
+						},
+						{
+							label: 'System shell (bash/zsh/..., default elsewhere)',
+							value: 'system',
+						},
+					]}
+					onSelect={(item: {value: Shell}) => {
+						setConfig({...config, shell: item.value})
+						setStep('silent')
+					}}
+				/>
+			</Box>
+		)
+	}
+
+	if (step === 'silent') {
+		return (
+			<BooleanStep
+				question="Silence the command echo for bun run?"
+				onSelect={value => {
+					setConfig({...config, silent: value})
+					setStep('nodeEnv')
+				}}
+			/>
+		)
+	}
+
+	if (step === 'nodeEnv') {
+		return (
+			<Box flexDirection="column">
+				<Text>Select NODE_ENV for your .env file (default: development):</Text>
 				<SelectInput
 					items={[
 						{label: 'development', value: 'development'},
@@ -320,58 +598,29 @@ jsxFactory = "${finalConfig.jsxFactory}"
 						setStep('customEnv1')
 					}}
 				/>
-				<Text color="gray">Press Enter to skip custom env vars</Text>
+				<Text color="gray">
+					Environment variables are written to .env, not bunfig.toml.
+				</Text>
 			</Box>
 		)
 	}
 
 	if (step === 'customEnv1' || step === 'customEnv2' || step === 'customEnv3') {
-		const envNum = Number(step.charAt(step.length - 1))
+		const envNumber = Number(step.charAt(step.length - 1))
 		return (
 			<Box flexDirection="column">
 				<Text>
-					Enter custom environment variable {envNum}/3 (format: KEY=value):
+					Enter custom environment variable {envNumber}/3 (format: KEY=value):
 				</Text>
 				<Text color="gray">Press Enter to skip remaining</Text>
 				<TextInput
-					value=""
-					onChange={() => {}}
-					onSubmit={handleCustomEnvSubmit}
-				/>
-			</Box>
-		)
-	}
-
-	if (step === 'test') {
-		return (
-			<Box flexDirection="column">
-				<Text>Enable test coverage?</Text>
-				<SelectInput
-					items={[
-						{label: 'No', value: false},
-						{label: 'Yes', value: true},
-					]}
-					onSelect={(item: {value: boolean}) => {
-						setConfig({...config, runCoverage: item.value})
-						setStep('testParallel')
+					value={customEnvInput}
+					onChange={(value: string) => {
+						setCustomEnvInput(value)
 					}}
-				/>
-			</Box>
-		)
-	}
-
-	if (step === 'testParallel') {
-		return (
-			<Box flexDirection="column">
-				<Text>Run tests in parallel by default?</Text>
-				<SelectInput
-					items={[
-						{label: 'No', value: false},
-						{label: 'Yes', value: true},
-					]}
-					onSelect={(item: {value: boolean}) => {
-						setConfig({...config, testParallel: item.value})
-						setStep('testTemplate')
+					onSubmit={(value: string) => {
+						handleCustomEnvSubmit(value)
+						setCustomEnvInput('')
 					}}
 				/>
 			</Box>
@@ -380,61 +629,33 @@ jsxFactory = "${finalConfig.jsxFactory}"
 
 	if (step === 'testTemplate') {
 		return (
-			<Box flexDirection="column">
-				<Text>Create a test template file?</Text>
-				<SelectInput
-					items={[
-						{label: 'No', value: false},
-						{label: 'Yes', value: true},
-					]}
-					onSelect={(item: {value: boolean}) => {
-						const newConfig = {...config, testTemplate: item.value}
-						setConfig(newConfig)
-						if (!item.value) {
-							setStep('watch')
-						} else {
-							setStep('install')
-						}
-					}}
-				/>
-			</Box>
+			<BooleanStep
+				question="Create a test template file?"
+				onSelect={value => {
+					setConfig({...config, testTemplate: value})
+
+					if (value) {
+						setStep('testTemplatePath')
+					} else {
+						writeConfig({...config, testTemplate: value})
+					}
+				}}
+			/>
 		)
 	}
 
-	if (step === 'watch') {
+	if (step === 'testTemplatePath') {
 		return (
-			<Box flexDirection="column">
-				<Text>Enable test watch mode by default?</Text>
-				<SelectInput
-					items={[
-						{label: 'No', value: false},
-						{label: 'Yes', value: true},
-					]}
-					onSelect={(item: {value: boolean}) => {
-						setConfig({...config, watch: item.value})
-						setStep('install')
-					}}
-				/>
-			</Box>
-		)
-	}
-
-	if (step === 'install') {
-		return (
-			<Box flexDirection="column">
-				<Text>Enable global install by default?</Text>
-				<SelectInput
-					items={[
-						{label: 'No', value: false},
-						{label: 'Yes', value: true},
-					]}
-					onSelect={(item: {value: boolean}) => {
-						const newConfig = {...config, globalInstall: item.value}
-						setConfig(newConfig)
-						writeConfig(newConfig)
-					}}
-				/>
-			</Box>
+			<TextStep
+				question="Enter the test template path (default: ./test/example.test.ts):"
+				value={config.testTemplatePath}
+				onChange={(value: string) => {
+					setConfig({...config, testTemplatePath: value})
+				}}
+				onSubmit={() => {
+					writeConfig(config)
+				}}
+			/>
 		)
 	}
 
@@ -452,6 +673,9 @@ jsxFactory = "${finalConfig.jsxFactory}"
 		return (
 			<Box flexDirection="column">
 				<Text color="green">✔ bunfig.toml created successfully!</Text>
+				{config.envVars.length > 0 && (
+					<Text color="cyan">✔ Environment variables written to .env</Text>
+				)}
 				{config.testTemplate && (
 					<Text color="cyan">
 						✔ Test template created at {config.testTemplatePath}

@@ -14,12 +14,13 @@
 	"scripts": {
 		"prebuild": "bun run format && bun run lint:fix && bun run typecheck",
 		"build": "bun build source/cli.tsx --outdir dist --target node",
+		"build:test": "bun build test.tsx --outdir dist/test --target node --packages external",
 		"dev": "bun run source/cli.tsx",
 		"format": "prettier --write .",
 		"format:check": "prettier --check .",
 		"lint": "eslint . --ext .js,.jsx,.ts,.tsx --ignore-pattern dist",
 		"lint:fix": "eslint . --ext .js,.jsx,.ts,.tsx --fix --ignore-pattern dist",
-		"test": "prettier --check . && xo && ava",
+		"test": "prettier --check . && xo && bun run build:test && ava",
 		"typecheck": "tsc --noEmit"
 	},
 	"xo": {
@@ -31,12 +32,11 @@
 	},
 	"prettier": "@involvex/prettier-config",
 	"ava": {
-		"extensions": {
-			"ts": "module",
-			"tsx": "module"
+		"environmentVariables": {
+			"NODE_NO_WARNINGS": "1"
 		},
-		"nodeArguments": [
-			"--loader=ts-node/esm"
+		"files": [
+			"dist/test/test.js"
 		]
 	},
 	"dependencies": {

@@ -10,16 +10,21 @@ const cli = meow(
 	  $ create-bunfig
 
 	Options
-		--yes, -y            Skip all interactions and create a default bunfig.toml
-		--env                Set NODE_ENV (development, staging, production)
-		--test-template      Create a test template file
-		--test-parallel      Enable parallel test execution
+		--yes, -y           Skip all interactions and create a default bunfig.toml
+		--env               Set NODE_ENV (development, staging, production)
+		--test-template     Create a test template file
+		--coverage          Enable test coverage reporting
+		--smol              Enable smol mode (reduced memory usage)
+		--port              Default port for Bun.serve
+		--linker            Install linker strategy (hoisted, isolated)
+		--registry          Default npm registry URL
 
 	Examples
 	  $ create-bunfig
 	  $ create-bunfig --yes
+	  $ create-bunfig --yes --coverage --smol
+	  $ create-bunfig --yes --port=8080 --linker=isolated
 	  $ create-bunfig --env=production --test-template
-	  $ create-bunfig -y --env=staging --test-parallel
 `,
 	{
 		importMeta: import.meta,
@@ -37,8 +42,20 @@ const cli = meow(
 			testTemplate: {
 				type: 'boolean',
 			},
-			testParallel: {
+			coverage: {
 				type: 'boolean',
+			},
+			smol: {
+				type: 'boolean',
+			},
+			port: {
+				type: 'string',
+			},
+			linker: {
+				type: 'string',
+			},
+			registry: {
+				type: 'string',
 			},
 		},
 	},
@@ -50,6 +67,10 @@ render(
 		yes={cli.flags.yes}
 		env={cli.flags.env}
 		testTemplate={cli.flags.testTemplate}
-		testParallel={cli.flags.testParallel}
+		coverage={cli.flags.coverage}
+		smol={cli.flags.smol}
+		port={cli.flags.port}
+		linker={cli.flags.linker}
+		registry={cli.flags.registry}
 	/>,
 )
