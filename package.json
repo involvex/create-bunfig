@@ -9,7 +9,10 @@
 		"create-bunfig": "dist/cli.js"
 	},
 	"files": [
-		"dist"
+		"dist",
+		"Readme.md",
+		"LICENSE",
+		"bunfig.toml"
 	],
 	"scripts": {
 		"prebuild": "bun run format && bun run lint:fix && bun run typecheck",
