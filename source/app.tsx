@@ -77,12 +77,15 @@ type WizardConfig = {
 	testTemplatePath: string
 }
 
+const platformDefaultShell: Shell =
+	process.platform === 'win32' ? 'bun' : 'system'
+
 const defaultWizardConfig: WizardConfig = {
 	jsxPreset: 'react',
 	smol: false,
 	telemetry: true,
 	logLevel: '',
-	port: '3000',
+	port: '',
 	coverage: false,
 	coverageReporter: 'text',
 	coverageThreshold: '',
@@ -90,10 +93,10 @@ const defaultWizardConfig: WizardConfig = {
 	onlyFailures: false,
 	exact: false,
 	linker: 'hoisted',
-	registry: 'https://registry.npmjs.org',
-	shell: process.platform === 'win32' ? 'bun' : 'system',
+	registry: '',
+	shell: platformDefaultShell,
 	silent: false,
-	nodeEnv: 'development',
+	nodeEnv: '',
 	envVars: [],
 	testTemplate: false,
 	testTemplatePath: './test/example.test.ts',
@@ -125,7 +128,8 @@ function toBunfigConfig(config: WizardConfig): BunfigConfig {
 				: [],
 		exact: config.exact,
 		linker: config.linker,
-		registry: config.registry,
+		registry:
+			config.registry === '' ? 'https://registry.npmjs.org' : config.registry,
 		shell: config.shell,
 		silent: config.silent,
 	}
@@ -148,7 +152,12 @@ describe('Example Tests', () => {
 }
 
 function writeEnvFile(config: WizardConfig): void {
-	const envVars = [{key: 'NODE_ENV', value: config.nodeEnv}, ...config.envVars]
+	const envVars = [
+		...(config.nodeEnv === ''
+			? []
+			: [{key: 'NODE_ENV', value: config.nodeEnv}]),
+		...config.envVars,
+	]
 	const envPath = path.join(process.cwd(), '.env')
 	const existing = fs.existsSync(envPath)
 		? fs.readFileSync(envPath, 'utf8').split(/\r?\n/)
@@ -177,17 +186,21 @@ function writeEnvFile(config: WizardConfig): void {
 function BooleanStep({
 	question,
 	onSelect,
+	skipLabel = 'Skip (leave out of file)',
+	yesLabel = 'Enable',
 }: {
 	question: string
 	onSelect: (value: boolean) => void
+	skipLabel?: string
+	yesLabel?: string
 }) {
 	return (
 		<Box flexDirection="column">
 			<Text>{question}</Text>
 			<SelectInput
 				items={[
-					{label: 'No', value: false},
-					{label: 'Yes', value: true},
+					{label: skipLabel, value: false},
+					{label: yesLabel, value: true},
 				]}
 				onSelect={(item: {value: boolean}) => {
 					onSelect(item.value)
@@ -355,7 +368,7 @@ export default function App({
 					items={[
 						{label: 'React (default)', value: 'react'},
 						{label: 'Preact', value: 'preact'},
-						{label: 'None (no JSX)', value: 'none'},
+						{label: 'Skip (no JSX config in file)', value: 'none'},
 					]}
 					onSelect={(item: {value: JsxPreset}) => {
 						setConfig({...config, jsxPreset: item.value})
@@ -380,13 +393,19 @@ export default function App({
 
 	if (step === 'telemetry') {
 		return (
-			<BooleanStep
-				question="Keep telemetry (anonymous crash reports) enabled?"
-				onSelect={value => {
-					setConfig({...config, telemetry: value})
-					setStep('logLevel')
-				}}
-			/>
+			<Box flexDirection="column">
+				<Text>Telemetry (anonymous crash reports):</Text>
+				<SelectInput
+					items={[
+						{label: 'Skip (default: enabled, nothing written)', value: 'skip'},
+						{label: 'Disable (write telemetry = false)', value: 'disable'},
+					]}
+					onSelect={(item: {value: 'skip' | 'disable'}) => {
+						setConfig({...config, telemetry: item.value === 'disable'})
+						setStep('logLevel')
+					}}
+				/>
+			</Box>
 		)
 	}
 
@@ -396,7 +415,7 @@ export default function App({
 				<Text>Select the runtime log level:</Text>
 				<SelectInput
 					items={[
-						{label: 'Default (no override)', value: ''},
+						{label: 'Skip (no override)', value: ''},
 						{label: 'debug', value: 'debug'},
 						{label: 'warn', value: 'warn'},
 						{label: 'error', value: 'error'},
@@ -413,7 +432,7 @@ export default function App({
 	if (step === 'port') {
 		return (
 			<TextStep
-				question="Enter the default Bun.serve port (default: 3000):"
+				question="Enter the default Bun.serve port (press Enter to skip, e.g. 3000):"
 				value={config.port}
 				onChange={(value: string) => {
 					setConfig({...config, port: value})
@@ -448,7 +467,7 @@ export default function App({
 				<Text>Select the coverage reporter:</Text>
 				<SelectInput
 					items={[
-						{label: 'text (console only)', value: 'text'},
+						{label: 'Skip (text only, default)', value: 'text'},
 						{label: 'text + lcov (CI-friendly lcov.info)', value: 'lcov'},
 					]}
 					onSelect={(item: {value: ReporterChoice}) => {
@@ -463,7 +482,7 @@ export default function App({
 	if (step === 'coverageThreshold') {
 		return (
 			<TextStep
-				question="Enter a coverage threshold between 0 and 1 (empty for none, e.g. 0.9):"
+				question="Enter a coverage threshold between 0 and 1 (leave empty to skip, e.g. 0.9):"
 				value={config.coverageThreshold}
 				onChange={(value: string) => {
 					setConfig({...config, coverageThreshold: value})
@@ -517,10 +536,7 @@ export default function App({
 				<Text>Select the install linker strategy:</Text>
 				<SelectInput
 					items={[
-						{
-							label: 'hoisted (shared node_modules, classic layout)',
-							value: 'hoisted',
-						},
+						{label: 'Skip (default: hoisted)', value: 'hoisted'},
 						{label: 'isolated (strict, pnpm-like layout)', value: 'isolated'},
 					]}
 					onSelect={(item: {value: Linker}) => {
@@ -535,7 +551,7 @@ export default function App({
 	if (step === 'registry') {
 		return (
 			<TextStep
-				question="Enter the default npm registry (default: https://registry.npmjs.org):"
+				question="Enter the default npm registry (press Enter to skip):"
 				value={config.registry}
 				onChange={(value: string) => {
 					setConfig({...config, registry: value})
@@ -554,13 +570,11 @@ export default function App({
 				<SelectInput
 					items={[
 						{
-							label: "Bun's shell (fast, cross-platform, default on Windows)",
-							value: 'bun',
+							label: `Skip (platform default: ${platformDefaultShell})`,
+							value: platformDefaultShell,
 						},
-						{
-							label: 'System shell (bash/zsh/..., default elsewhere)',
-							value: 'system',
-						},
+						{label: "Bun's shell (fast, cross-platform)", value: 'bun'},
+						{label: 'System shell (bash/zsh/...)', value: 'system'},
 					]}
 					onSelect={(item: {value: Shell}) => {
 						setConfig({...config, shell: item.value})
@@ -586,20 +600,22 @@ export default function App({
 	if (step === 'nodeEnv') {
 		return (
 			<Box flexDirection="column">
-				<Text>Select NODE_ENV for your .env file (default: development):</Text>
+				<Text>Select NODE_ENV for your .env file:</Text>
 				<SelectInput
 					items={[
+						{label: "Skip (don't write .env)", value: ''},
 						{label: 'development', value: 'development'},
 						{label: 'staging', value: 'staging'},
 						{label: 'production', value: 'production'},
 					]}
 					onSelect={(item: {value: string}) => {
 						setConfig({...config, nodeEnv: item.value})
-						setStep('customEnv1')
+						setStep(item.value === '' ? 'testTemplate' : 'customEnv1')
 					}}
 				/>
 				<Text color="gray">
-					Environment variables are written to .env, not bunfig.toml.
+					Environment variables go to .env (which Bun loads automatically),
+					never bunfig.toml.
 				</Text>
 			</Box>
 		)
@@ -631,6 +647,8 @@ export default function App({
 		return (
 			<BooleanStep
 				question="Create a test template file?"
+				skipLabel="Skip (don't create)"
+				yesLabel="Create"
 				onSelect={value => {
 					setConfig({...config, testTemplate: value})
 
