@@ -1,6 +1,6 @@
 {
 	"name": "create-bunfig",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "creates a interactive a bunfig.toml config",
 	"license": "MIT",
 	"author": "Involvex",
