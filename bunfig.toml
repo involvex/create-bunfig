@@ -69,10 +69,9 @@ sourcemap = false
 #   ".txt" = "text"
 # }
 
-env = {
-  
+# env = {
 
-}
+# }
 
 # Environment variables
 "NODE_ENV" = "development"
